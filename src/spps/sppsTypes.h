@@ -15,6 +15,9 @@
 	 * @return Decimal de 0 à 1
 	 */
 	float GetRandValue();
+	/**
+	 * Seed the random generator of the calling thread only.
+	 */
 	void SetRandSeed(uint32_t seed);
 #else
 	/**

@@ -237,6 +237,34 @@ void runFrequenceCalculation(  progressOperation* parentOperation, ReportManager
 	#endif
 }
 
+#if __USE_MULTITHREAD__
+/**
+ * Seed for the random generator of the worker thread of one frequency band.
+ * Every band gets its own fixed stream, so a multithreaded run gives the same
+ * result on every run and bands do not share random draws.
+ * (MurmurHash3 finaliser of the band index, never 0.)
+ */
+uint32_t GetFrequencyBandSeed(std::size_t freqIndex)
+{
+	uint32_t h = (uint32_t)freqIndex + 1u;
+	h ^= h >> 16;
+	h *= 0x85ebca6bu;
+	h ^= h >> 13;
+	h *= 0xc2b2ae35u;
+	h ^= h >> 16;
+	return h == 0 ? 1u : h;
+}
+
+/**
+ * Worker thread entry point: seed this thread's random generator, then run the band.
+ */
+void runFrequenceCalculationThread(  progressOperation* parentOperation, ReportManager::t_ParamReport reportParameter, t_ToolBox applicationTools, t_sppsThreadParam* threadData, CONF_PARTICULE confPartFrame)
+{
+	SetRandSeed(GetFrequencyBandSeed(threadData->freqInfos->freqIndex));
+	runFrequenceCalculation(parentOperation, reportParameter, applicationTools, threadData, confPartFrame);
+}
+#endif
+
 
 
 int MainProcess(int argc, char* argv[])
@@ -374,7 +402,7 @@ int MainProcess(int argc, char* argv[])
 
 			#if __USE_MULTITHREAD__
 			if(*configManager.FastGetConfigValue(Core_Configuration::IPROP_DO_MULTITHREAD))
-				threads.add_thread(new boost::thread(boost::bind(&runFrequenceCalculation,progOutputManager.GetMainOperation(),reportParameter,applicationToolBox,&threadsData.at(idfreq),particuleFrame)));
+				threads.add_thread(new boost::thread(boost::bind(&runFrequenceCalculationThread,progOutputManager.GetMainOperation(),reportParameter,applicationToolBox,&threadsData.at(idfreq),particuleFrame)));
 			else
 			#endif
 			runFrequenceCalculation(progOutputManager.GetMainOperation(),reportParameter,applicationToolBox,&threadsData.at(idfreq),particuleFrame);
